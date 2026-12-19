@@ -1,0 +1,13 @@
+{
+  "appId": "club.poker.app",
+  "appName": "Poker Club",
+  "webDir": "www",
+  "server": {
+    "url": "https://pokerclub-production.up.railway.app",
+    "cleartext": false,
+    "errorPath": "offline.html"
+  },
+  "android": {
+    "backgroundColor": "#0b1410"
+  }
+}

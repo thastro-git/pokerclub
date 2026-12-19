@@ -7,3 +7,5 @@ mobile/android/app/build/
 mobile/android/local.properties
 *.apk
 !dist/*.apk
+mobile/android/app/src/main/assets/public/
+mobile/android/capacitor-cordova-android-plugins/build/
