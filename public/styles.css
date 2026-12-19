@@ -131,7 +131,7 @@ h3 { margin: 22px 0 10px; }
 .felt { position: absolute; left: 13%; right: 13%; top: 10%; bottom: 13%; border-radius: 999px;
   background: radial-gradient(ellipse at 50% 40%, var(--felt1), var(--felt2) 75%);
   box-shadow: 0 0 0 10px #3a2617, 0 0 0 13px #24170d, 0 25px 60px rgba(0,0,0,.6), inset 0 0 60px rgba(0,0,0,.45); }
-.felt::before { content: "POKER CLUB"; position: absolute; left: 0; right: 0; top: 28%; text-align: center; font-weight: 800; letter-spacing: 6px; color: rgba(255,255,255,.06); font-size: 18px; }
+.felt::before { content: "POKER CLUB"; position: absolute; left: 0; right: 0; top: 20%; text-align: center; font-weight: 800; letter-spacing: 6px; color: rgba(255,255,255,.06); font-size: 18px; }
 .board { position: absolute; left: 50%; top: 47%; transform: translate(-50%, -50%); display: flex; gap: 4px; }
 .board .pc { --w: clamp(34px, 9.5vw, 54px); }
 .pot { position: absolute; left: 50%; top: 33%; transform: translate(-50%, -50%); background: rgba(0,0,0,.45); padding: 5px 12px; border-radius: 999px; font-weight: 700; white-space: nowrap; font-size: 14px; }
@@ -183,7 +183,7 @@ h3 { margin: 22px 0 10px; }
 .raisebox input[type=range] { width: 100%; accent-color: var(--gold); }
 .raisebox .amt { font-weight: 800; color: var(--gold); font-size: 18px; }
 .waitbar { text-align: center; color: var(--muted); padding: 12px; font-size: 14px; }
-.feed { position: absolute; left: 8px; bottom: 4px; font-size: 10.5px; color: rgba(255,255,255,.45); max-width: 46%; line-height: 1.35; pointer-events: none; }
+.feed { position: absolute; left: 8px; bottom: 4px; font-size: 10px; max-width: 32%; color: rgba(255,255,255,.45); line-height: 1.35; pointer-events: none; }
 
 /* ---------- regras ---------- */
 .rules p, .rules li { line-height: 1.55; color: #d7e0da; }

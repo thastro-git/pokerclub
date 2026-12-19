@@ -53,6 +53,13 @@ function combos(n) {
 
 /** Melhor mão de 5 entre 5 a 7 cartas. */
 export function bestHand(cards) {
+  if (cards.length < 5) {
+    // pré-flop: só as cartas na mão
+    const r = cards.map((c) => RANK_VALUE[c[0]]).sort((a, b) => b - a);
+    if (!r.length) return { score: null, cards: [], name: '' };
+    const pair = r.find((v, i) => r.indexOf(v) !== i);
+    return { score: null, cards: [], name: pair ? `Par de ${rankName(pair, true)}` : `Carta Alta: ${rankName(r[0])}` };
+  }
   let best = null;
   let bestCards = null;
   for (const idx of combos(cards.length)) {

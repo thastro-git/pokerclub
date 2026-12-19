@@ -220,7 +220,8 @@ function broadcast(t) {
   if (!room) return;
   for (const sid of room) {
     const s = io.sockets.sockets.get(sid);
-    if (s) s.emit('state', t.publicState(s.data.user.id));
+    if (!s) continue;
+    try { s.emit('state', t.publicState(s.data.user.id)); } catch (e) { console.error('broadcast', e); }
   }
 }
 
@@ -329,4 +330,6 @@ async function shutdown() {
   process.exit(0);
 }
 process.on('SIGTERM', shutdown);
+process.on('uncaughtException', (e) => console.error('uncaught', e));
+process.on('unhandledRejection', (e) => console.error('unhandled', e));
 process.on('SIGINT', shutdown);

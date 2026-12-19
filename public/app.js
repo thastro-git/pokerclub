@@ -515,7 +515,7 @@
         ${s.bet > 0 ? `<div class="bet">${money(s.bet)}</div>` : ''}
       </div>`;
     });
-    html += `<div class="feed">${st.feed.slice(-5).map(esc).join('<br/>')}</div>`;
+    html += `<div class="feed">${st.feed.slice(-3).map(esc).join('<br/>')}</div>`;
     $('#tarea').innerHTML = html;
     $('#tarea').querySelectorAll('[data-sit]').forEach((b) => (b.onclick = () => openBuyin(st)));
     $('#myhand').textContent = st.me?.hand && st.phase !== 'waiting' ? 'Sua mão: ' + st.me.hand : '';
@@ -539,9 +539,10 @@
       return;
     }
     if (!me.myTurn) {
-      const key = 'wait';
+      const msg = st.phase === 'waiting' || st.phase === 'showdown' ? 'Aguardando a próxima mão…' : 'Aguarde sua vez…';
+      const key = 'wait:' + msg;
       if (S.actionKey !== key) {
-        box.innerHTML = `<div class="waitbar">${st.phase === 'waiting' || st.phase === 'showdown' ? 'Aguardando a próxima mão…' : 'Aguarde sua vez…'}</div>`;
+        box.innerHTML = `<div class="waitbar">${msg}</div>`;
         S.actionKey = key;
       }
       return;
