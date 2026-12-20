@@ -166,12 +166,6 @@ h3 { margin: 22px 0 10px; }
 .seat.empty button { width: 100%; background: none; color: var(--gold); font-weight: 700; }
 .seat .handname { font-size: 10px; color: var(--green); font-weight: 700; }
 
-.p0 { left: 50%; top: 86%; } .p1 { left: 12%; top: 67%; } .p2 { left: 12%; top: 27%; }
-.p3 { left: 50%; top: 9%; }  .p4 { left: 88%; top: 27%; } .p5 { left: 88%; top: 67%; }
-.p0 .bet { left: 50%; top: -22px; transform: translateX(-50%); }
-.p1 .bet { left: 88px; top: 10px; } .p2 .bet { left: 88px; top: 40px; }
-.p3 .bet { left: 50%; bottom: -22px; transform: translateX(-50%); }
-.p4 .bet { right: 88px; top: 40px; } .p5 .bet { right: 88px; top: 10px; }
 
 .myhand { text-align: center; font-size: 13px; color: var(--green); font-weight: 700; min-height: 18px; }
 .actions { padding: 8px 10px calc(10px + var(--safe-b)); background: linear-gradient(180deg, transparent, rgba(0,0,0,.6) 30%); }
@@ -227,10 +221,35 @@ h3 { margin: 22px 0 10px; }
 
 @media (min-width: 700px) {
   .felt { left: 18%; right: 18%; }
-  .p1, .p2 { left: 16%; } .p4, .p5 { left: 84%; }
   .seat { width: 110px; }
 }
 @media (max-height: 640px) {
   .seat .cards { height: 38px; } .seat .cards .pc { --w: 27px; }
   .seat.me .cards { height: 54px; } .seat.me .cards .pc { --w: 38px; }
 }
+
+/* ---------- mesa de 12 / fichas / tempo extra ---------- */
+.betchip { position: absolute; transform: translate(-50%, -50%); z-index: 2; background: rgba(0,0,0,.6); border-radius: 999px; padding: 2px 8px 2px 4px; font-size: 11px; font-weight: 700; white-space: nowrap; }
+.betchip::before { content: ""; display: inline-block; width: 9px; height: 9px; border-radius: 50%; background: var(--red); border: 2px dashed #fff9; margin-right: 4px; vertical-align: -1px; }
+.tv-area.big .seat { width: 66px; }
+.tv-area.big .seat .cards { height: 32px; margin-bottom: -8px; }
+.tv-area.big .seat .cards .pc { --w: 22px; }
+.tv-area.big .seat.me { width: 84px; }
+.tv-area.big .seat.me .cards { height: 54px; margin-bottom: -10px; }
+.tv-area.big .seat.me .cards .pc { --w: 38px; }
+.tv-area.big .seat .plate { padding: 3px 3px 4px; border-radius: 9px; }
+.tv-area.big .seat .plate .nm { font-size: 10px; }
+.tv-area.big .seat .plate .ch { font-size: 11px; }
+.tv-area.big .seat .plate .act { font-size: 9px; height: 12px; }
+.tv-area.big .seat .dealer { top: 26px; width: 18px; height: 18px; font-size: 10px; right: -6px; }
+.tv-area.big .seat .blind { top: 26px; font-size: 9px; padding: 1px 4px; }
+.tv-area.big .seat.me .dealer, .tv-area.big .seat.me .blind { top: 40px; }
+.tv-area.big .board .pc { --w: clamp(30px, 8.6vw, 50px); }
+.tv-area.big .pot { top: 36%; }
+.tv-area.big .phase { top: 57%; }
+.tv-area.big .result { top: 63%; }
+.seat .tbar.extra { background: var(--red); animation: blink .5s infinite alternate; }
+.extratag { position: absolute; left: 50%; bottom: -16px; transform: translateX(-50%); background: var(--red); color: #fff; font-size: 9px; font-weight: 800; padding: 1px 6px; border-radius: 6px; white-space: nowrap; z-index: 5; animation: blink .5s infinite alternate; }
+.extrabanner { margin: 0 10px 4px; text-align: center; background: linear-gradient(90deg, #c2353a, #ef5b60); color: #fff; font-weight: 800; padding: 8px; border-radius: 10px; animation: blink .45s infinite alternate; }
+@keyframes blink { from { opacity: 1; } to { opacity: .55; } }
+@media (min-width: 700px) { .tv-area.big .seat { width: 90px; } .tv-area.big .seat .cards .pc { --w: 28px; } .tv-area.big .seat .cards { height: 40px; } }

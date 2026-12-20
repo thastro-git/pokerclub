@@ -19,7 +19,7 @@ const TABLES = [
   { id: 'bronze', name: 'Mesa Bronze', sb: 5, bb: 10, minBuyin: 200, maxBuyin: 1000 },
   { id: 'prata', name: 'Mesa Prata', sb: 25, bb: 50, minBuyin: 1000, maxBuyin: 5000 },
   { id: 'ouro', name: 'Mesa Ouro', sb: 100, bb: 200, minBuyin: 4000, maxBuyin: 20000 },
-].map((c) => new Table({ ...c, maxSeats: 6 }));
+].map((c) => new Table({ ...c, maxSeats: 12 }));
 const tableById = Object.fromEntries(TABLES.map((t) => [t.id, t]));
 
 // Fila serial para operações de banco vindas das mesas (evita corridas)

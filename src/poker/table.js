@@ -23,8 +23,11 @@ export class Table extends EventEmitter {
     this.minBuyin = cfg.minBuyin;
     this.maxBuyin = cfg.maxBuyin;
     this.maxSeats = cfg.maxSeats ?? 6;
-    this.botTarget = cfg.botTarget ?? this.maxSeats - 1; // total de jogadores que os bots completam
+    this.botTarget = cfg.botTarget ?? this.maxSeats; // bots completam a mesa inteira
     this.turnMs = cfg.turnMs ?? 25000;
+    this.extraMs = cfg.extraMs ?? 10000; // tempo extra depois que o tempo normal acaba
+    this.inExtra = false;
+    this.queue = []; // humanos esperando um bot sair: {userId, name, chips}
     this.fast = !!cfg.fast; // testes: sem atrasos
     this.requireHuman = cfg.requireHuman ?? true;
 
@@ -86,14 +89,21 @@ export class Table extends EventEmitter {
 
   // ---------- jogadores ----------
   sit(userId, name, chips) {
-    if (this.seatOf(userId) >= 0) return { error: 'Você já está nesta mesa.' };
+    if (this.seatOf(userId) >= 0 || this.queue.some((q) => q.userId === userId)) return { error: 'Você já está nesta mesa.' };
     let idx = this.seats.findIndex((s) => !s);
-    if (idx < 0 && !this.handRunning()) {
-      // troca um bot pelo humano
+    if (idx < 0 && this.phase === 'waiting' && !this.pending) {
+      // entre mãos: troca um bot pelo humano na hora
       idx = this.seats.findIndex((s) => s && s.isBot);
-      if (idx >= 0) this.seats[idx] = null;
+      if (idx >= 0) { this.push(`${this.seats[idx].name} saiu da mesa`); this.seats[idx] = null; }
     }
-    if (idx < 0) return { error: 'Mesa cheia no momento. Tente novamente ao fim da mão.' };
+    if (idx < 0) {
+      if (!this.seats.some((s) => s && s.isBot)) return { error: 'Mesa cheia (só jogadores reais). Tente outra mesa.' };
+      // mão em andamento: entra na fila; um bot sai no fim da mão
+      this.queue.push({ userId, name, chips });
+      this.push(`${name} vai entrar no fim da mão`);
+      this.changed();
+      return { queued: true };
+    }
     this.seats[idx] = this.newSeat({ userId, name, chips });
     this.push(`${name} sentou com $${(chips / 100).toFixed(2)}`);
     if (!this.handRunning()) this.manageBots();
@@ -103,6 +113,13 @@ export class Table extends EventEmitter {
   }
 
   leave(userId) {
+    const qi = this.queue.findIndex((q) => q.userId === userId);
+    if (qi >= 0) {
+      const [q] = this.queue.splice(qi, 1);
+      this.emit('cashout', { userId: q.userId, chips: q.chips });
+      this.changed();
+      return;
+    }
     const i = this.seatOf(userId);
     if (i < 0) return;
     const s = this.seats[i];
@@ -139,8 +156,25 @@ export class Table extends EventEmitter {
     this.maybeStart();
   }
 
+  /** Coloca na mesa quem está na fila, tirando bots. Só entre mãos. */
+  seatQueue() {
+    while (this.queue.length) {
+      let idx = this.seats.findIndex((s) => !s);
+      if (idx < 0) {
+        idx = this.seats.findIndex((s) => s && s.isBot);
+        if (idx < 0) break;
+        this.push(`${this.seats[idx].name} saiu para dar lugar`);
+        this.seats[idx] = null;
+      }
+      const q = this.queue.shift();
+      this.seats[idx] = this.newSeat({ userId: q.userId, name: q.name, chips: q.chips });
+      this.push(`${q.name} sentou com ${(q.chips / 100).toFixed(2)}`);
+    }
+  }
+
   /** Mantém a mesa completa com bots enquanto houver humanos. Só entre mãos. */
   manageBots() {
+    this.seatQueue();
     const humans = this.humans().length;
     // bots quebrados saem
     this.seats.forEach((s, i) => { if (s && s.isBot && s.chips < this.bb) this.seats[i] = null; });
@@ -253,13 +287,24 @@ export class Table extends EventEmitter {
     this.toAct = i;
     const s = this.seats[i];
     this.deadline = Date.now() + this.turnMs;
+    this.inExtra = false;
     this.changed();
     if (s.isBot) {
       const think = this.delay(700 + Math.random() * 1600);
       this.timer = setTimeout(() => this.botAct(i), think);
     } else {
-      this.timer = setTimeout(() => this.timeout(i), this.fast ? 0 : this.turnMs);
+      this.timer = setTimeout(() => this.startExtra(i), this.fast ? 0 : this.turnMs);
     }
+  }
+
+  /** Tempo normal acabou: mais 10 s de tempo extra, com alerta para o jogador. */
+  startExtra(i) {
+    if (this.toAct !== i || !this.handRunning()) return;
+    this.inExtra = true;
+    this.deadline = Date.now() + this.extraMs;
+    this.push(`⏰ ${this.seats[i].name} está no tempo extra`);
+    this.changed();
+    this.timer = setTimeout(() => this.timeout(i), this.fast ? 0 : this.extraMs);
   }
 
   timeout(i) {
@@ -320,6 +365,7 @@ export class Table extends EventEmitter {
     }
 
     clearTimeout(this.timer);
+    this.inExtra = false;
     switch (type) {
       case 'fold':
         s.folded = true;
@@ -521,7 +567,8 @@ export class Table extends EventEmitter {
     return {
       id: this.id, name: this.name, sb: this.sb, bb: this.bb, minBuyin: this.minBuyin, maxBuyin: this.maxBuyin,
       phase: this.phase, phaseLabel: PHASE_LABEL[this.phase], board: this.board, pot: this.pot(), currentBet: this.currentBet,
-      toAct: this.toAct, deadline: this.deadline, turnMs: this.turnMs, serverNow: Date.now(), dealer: this.dealer,
+      toAct: this.toAct, deadline: this.deadline, turnMs: this.turnMs, inExtra: this.inExtra, extraMs: this.extraMs,
+      queue: this.queue.map((q) => q.name), queuedMe: this.queue.some((q) => q.userId === userId), serverNow: Date.now(), dealer: this.dealer,
       sbIdx: this.sbIdx, bbIdx: this.bbIdx, handNo: this.handNo, seats, me, lastResult: this.lastResult,
       feed: this.feed.slice(-12),
     };
@@ -530,7 +577,7 @@ export class Table extends EventEmitter {
   summary() {
     return {
       id: this.id, name: this.name, sb: this.sb, bb: this.bb, minBuyin: this.minBuyin, maxBuyin: this.maxBuyin,
-      maxSeats: this.maxSeats, humans: this.humans().map((s) => s.name), bots: this.bots().length, phase: this.phase,
+      maxSeats: this.maxSeats, humans: [...this.humans().map((s) => s.name), ...this.queue.map((q) => q.name)], bots: this.bots().length, phase: this.phase,
     };
   }
 }

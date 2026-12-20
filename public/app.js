@@ -108,10 +108,16 @@
       if (st.id !== S.table) return;
       S.clockSkew = st.serverNow - Date.now();
       const prevTurn = S.ts?.me?.myTurn;
+      const prevExtra = S.ts?.me?.myTurn && S.ts?.inExtra;
       S.ts = st;
-      S.seated = st.me ? { tableId: st.id, chips: st.seats[st.me.seat]?.chips } : (S.seated?.tableId === st.id ? null : S.seated);
+      S.seated = st.me ? { tableId: st.id, chips: st.seats[st.me.seat]?.chips } : st.queuedMe ? { tableId: st.id, chips: 0, queued: true } : (S.seated?.tableId === st.id ? null : S.seated);
       renderTable();
       if (st.me?.myTurn && !prevTurn) { beep(988); navigator.vibrate?.(120); }
+      if (st.me?.myTurn && st.inExtra && !prevExtra) {
+        beep(1320, 0.15); setTimeout(() => beep(1320, 0.15), 220); setTimeout(() => beep(1320, 0.25), 440);
+        navigator.vibrate?.([200, 100, 200, 100, 400]);
+        toast('⏰ TEMPO EXTRA! Você tem 10 segundos para jogar.', true);
+      }
     });
     sock.on('left', ({ tableId, chips }) => {
       if (S.seated?.tableId === tableId) S.seated = null;
@@ -225,7 +231,7 @@
           ${t.humans.length ? `<div style="margin-bottom:12px">${t.humans.map((n) => `<span class="chip-tag">👤 ${esc(n)}</span>`).join('')}</div>` : ''}
           <button class="btn primary block" data-open="${t.id}">${S.seated?.tableId === t.id ? 'Voltar à mesa' : 'Abrir mesa'}</button>
         </div>`).join('')}
-      <p class="muted small center">Ao sentar, os bots completam a mesa automaticamente.<br/>Valores em dólar (US$). 1 crédito = US$ 1,00.</p>`;
+      <p class="muted small center">Mesas de 12 lugares sempre completas: os bots ocupam as vagas<br/>e cedem o lugar quando um jogador real entra.<br/>Valores em dólar (US$). 1 crédito = US$ 1,00.</p>`;
     c.querySelectorAll('[data-open]').forEach((b) => (b.onclick = () => openTable(b.dataset.open)));
   }
 
@@ -372,8 +378,8 @@
           <ol class="steps">
             <li><b>Créditos:</b> na aba <b>Carteira</b>, peça créditos em dólar. O administrador libera depois do pagamento. 1 crédito = US$ 1,00.</li>
             <li><b>Sentar:</b> abra uma mesa, toque em <b>Sentar</b> num lugar vazio e escolha quanto levar (entrada). Esse valor sai do seu saldo e vira fichas.</li>
-            <li><b>Jogar:</b> quando for sua vez a placa acende em dourado e aparecem os botões <b>Fold</b>, <b>Check/Call</b> e <b>Aumentar</b>. Você tem 25 segundos; se o tempo acabar, o app passa (check) ou desiste (fold) por você.</li>
-            <li><b>Bots 🤖:</b> lugares vazios são preenchidos por bots com estilos diferentes (agressivo, conservador, etc.), para a mesa sempre ter ação.</li>
+            <li><b>Jogar:</b> quando for sua vez a placa acende em dourado e aparecem os botões <b>Fold</b>, <b>Check/Call</b> e <b>Aumentar</b>. Você tem 25 segundos. Se acabar, entra o <b>tempo extra</b> de mais 10 segundos, com alerta sonoro e vibração. Se o tempo extra também acabar, o app passa (check) ou desiste (fold) por você.</li>
+            <li><b>Bots 🤖:</b> as mesas têm 12 lugares e ficam sempre completas: quem não é jogador real é bot, cada um com seu estilo (agressivo, conservador, etc.). Se outro jogador entra com a mão em andamento, ele fica na fila e, no fim da mão, um bot sai para ele sentar.</li>
             <li><b>Sair:</b> toque em <b>Levantar</b>. Suas fichas voltam para o saldo ao fim da mão em andamento.</li>
           </ol>
         </div>
@@ -453,6 +459,7 @@
         </div>
         <div class="tv-area" id="tarea"><div class="felt"></div></div>
         <div class="myhand" id="myhand"></div>
+        <div class="extrabanner hidden" id="extrabanner">⏰ TEMPO EXTRA — jogue agora!</div>
         <div class="actions" id="tact"></div>
       </div>`;
     $('#tback').onclick = () => { S.socket?.emit('unwatch'); renderShell(); };
@@ -465,6 +472,12 @@
 
   // posição visual: meu lugar sempre embaixo
   const posOf = (seat, mySeat, n) => (seat - (mySeat ?? 0) + n) % n;
+  // coordenadas (%) do lugar visual p numa elipse; p=0 embaixo, sentido horário
+  function seatXY(p, n, k = 1) {
+    const a = Math.PI / 2 + (p * 2 * Math.PI) / n;
+    return { x: 50 + 39 * k * Math.cos(a), y: 48 + 40 * k * Math.sin(a) };
+  }
+  const at = (o) => `left:${o.x.toFixed(2)}%;top:${o.y.toFixed(2)}%`;
 
   function renderTable() {
     const st = S.ts;
@@ -473,7 +486,9 @@
     const mySeat = st.me ? st.me.seat : null;
     $('#tname').textContent = st.name;
     $('#tinfo').textContent = `Blinds ${money(st.sb)}/${money(st.bb)} · ${st.phase === 'waiting' ? 'aguardando jogadores' : 'Mão #' + st.handNo}`;
-    $('#tleave').classList.toggle('hidden', !st.me);
+    $('#tleave').classList.toggle('hidden', !st.me && !st.queuedMe);
+    $('#tleave').textContent = st.queuedMe ? 'Sair da fila' : 'Levantar';
+    $('#tarea').classList.toggle('big', n > 6);
 
     const winners = new Set((st.lastResult?.winners || []).map((w) => w.seat));
     const winCards = new Set(st.phase === 'showdown' && st.lastResult && !st.lastResult.byFold ? st.lastResult.winners.flatMap((w) => w.cards || []) : []);
@@ -488,21 +503,23 @@
       const w = st.lastResult.winners;
       html += `<div class="result">🏆 ${w.map((x) => `${esc(x.name)} ganhou ${money(x.amount)}`).join(' · ')}${w[0]?.hand ? `<small>${esc(w[0].hand)}</small>` : ''}</div>`;
     } else if (st.phase === 'waiting') {
-      html += `<div class="result" style="border-color:var(--line);color:var(--muted)">${st.me ? 'Começando a próxima mão…' : 'Toque em “Sentar” num lugar vazio'}</div>`;
+      html += `<div class="result" style="border-color:var(--line);color:var(--muted)">${st.me ? 'Começando a próxima mão…' : 'Toque em “Sentar na mesa”'}</div>`;
     }
 
     st.seats.forEach((s, i) => {
       const p = posOf(i, mySeat, n);
+      const xy = seatXY(p, n);
+      if (s && s.bet > 0) html += `<div class="betchip" style="${at(seatXY(p, n, 0.6))}">${money(s.bet)}</div>`;
       if (!s) {
-        html += `<div class="seat empty p${p}"><div class="cards"></div><div class="plate">${!st.me ? `<button data-sit="${i}">Sentar</button>` : '<span class="small">vazio</span>'}</div></div>`;
+        html += `<div class="seat empty" style="${at(xy)}"><div class="cards"></div><div class="plate">${!st.me ? `<button data-sit="${i}">Sentar</button>` : '<span class="small">vazio</span>'}</div></div>`;
         return;
       }
       const isMe = i === mySeat;
       const turn = st.toAct === i;
-      const cls = ['seat', 'p' + p, isMe && 'me', turn && 'turn', s.folded && 'folded', (s.sittingOut || s.leaving) && 'out', st.phase === 'showdown' && winners.has(i) && 'winner'].filter(Boolean).join(' ');
+      const cls = ['seat', isMe && 'me', turn && 'turn', s.folded && 'folded', (s.sittingOut || s.leaving) && 'out', st.phase === 'showdown' && winners.has(i) && 'winner'].filter(Boolean).join(' ');
       const cardHtml = s.cards.map((c) => card(c, winCards.size && c ? (winCards.has(c) ? 'hl' : 'dim') : '')).join('');
       const act = s.sittingOut ? 'Ausente' : s.leaving ? 'Saindo…' : s.lastAction;
-      html += `<div class="${cls}">
+      html += `<div class="${cls}" style="${at(xy)}">
         <div class="cards">${cardHtml}</div>
         ${st.dealer === i && st.phase !== 'waiting' ? '<div class="dealer">D</div>' : ''}
         ${st.phase === 'preflop' && st.sbIdx === i ? '<div class="blind">SB</div>' : ''}${st.phase === 'preflop' && st.bbIdx === i ? '<div class="blind">BB</div>' : ''}
@@ -510,9 +527,9 @@
           <div class="nm">${esc(s.name)}${isMe ? ' (você)' : ''}</div>
           <div class="ch">${s.allIn ? 'ALL-IN' : money(s.chips)}</div>
           <div class="act">${shownHands[i] && st.phase === 'showdown' ? `<span class="handname">${esc(shownHands[i])}</span>` : esc(act || (s.isBot ? s.style : ''))}</div>
-          ${turn ? '<div class="tbar" id="tbar"></div>' : ''}
+          ${turn ? `<div class="tbar ${st.inExtra ? 'extra' : ''}" id="tbar"></div>` : ''}
         </div>
-        ${s.bet > 0 ? `<div class="bet">${money(s.bet)}</div>` : ''}
+        ${turn && st.inExtra ? '<div class="extratag">⏰ tempo extra <b id="extracount"></b></div>' : ''}
       </div>`;
     });
     html += `<div class="feed">${st.feed.slice(-3).map(esc).join('<br/>')}</div>`;
@@ -528,7 +545,16 @@
     if (!box) return;
     const me = st.me;
     if (!me) {
-      box.innerHTML = `<div class="waitbar">Você está assistindo. ${S.seated ? 'Você já está em outra mesa.' : 'Escolha um lugar vazio para sentar.'}</div>`;
+      if (st.queuedMe) {
+        box.innerHTML = `<div class="waitbar">⏳ Você está na fila. Um bot sai no fim desta mão e você entra no lugar dele.</div>`;
+      } else if (S.seated && S.seated.tableId !== st.id) {
+        box.innerHTML = `<div class="waitbar">Você está assistindo. Você já está em outra mesa.</div>`;
+      } else {
+        const full = st.seats.every(Boolean);
+        box.innerHTML = `<button class="btn primary block" id="sitbtn">Sentar na mesa</button>
+          <div class="waitbar small">${full && st.phase !== 'waiting' ? 'A mesa está cheia de bots: você entra no fim da mão, no lugar de um deles.' : 'Escolha quanto levar e entre no jogo.'}</div>`;
+        $('#sitbtn').onclick = () => openBuyin(st);
+      }
       S.actionKey = '';
       return;
     }
@@ -538,6 +564,8 @@
       S.actionKey = '';
       return;
     }
+    const exb = $('#extrabanner');
+    if (exb) exb.classList.toggle('hidden', !(me.myTurn && st.inExtra));
     if (!me.myTurn) {
       const msg = st.phase === 'waiting' || st.phase === 'showdown' ? 'Aguardando a próxima mão…' : 'Aguarde sua vez…';
       const key = 'wait:' + msg;
@@ -618,7 +646,9 @@
       $('#bok').disabled = true;
       S.socket.emit('sit', { tableId: st.id, buyin: Number(br.value) }, (r) => {
         m.classList.add('hidden');
-        if (r?.error) toast(r.error, true); else { toast('Boa sorte! 🍀'); beep(660); }
+        if (r?.error) toast(r.error, true);
+        else if (r?.queued) toast('Você está na fila: entra no fim desta mão. 🍀');
+        else { toast('Boa sorte! 🍀'); beep(660); }
       });
     };
   }
@@ -629,9 +659,12 @@
     const bar = document.getElementById('tbar');
     if (st && bar && st.toAct >= 0) {
       const left = st.deadline - (Date.now() + S.clockSkew);
-      const pct = Math.max(0, Math.min(100, (left / st.turnMs) * 100));
+      const total = st.inExtra ? st.extraMs : st.turnMs;
+      const pct = Math.max(0, Math.min(100, (left / total) * 100));
       bar.style.width = pct + '%';
-      bar.classList.toggle('low', pct < 25);
+      bar.classList.toggle('low', !st.inExtra && pct < 25);
+      const ex = document.getElementById('extracount');
+      if (ex) ex.textContent = Math.max(0, Math.ceil(left / 1000)) + 's';
     }
     requestAnimationFrame(tick);
   }
