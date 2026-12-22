@@ -15,11 +15,19 @@ const ADMIN_EMAIL = (process.env.ADMIN_EMAIL || '').trim().toLowerCase();
 if (!JWT_SECRET) { console.error('JWT_SECRET não definida.'); process.exit(1); }
 
 // ---------------- Mesas ----------------
+const BRONZE = { sb: 5, bb: 10, minBuyin: 200, maxBuyin: 1000 };
+const PRATA = { sb: 25, bb: 50, minBuyin: 1000, maxBuyin: 5000 };
+const OURO = { sb: 100, bb: 200, minBuyin: 4000, maxBuyin: 20000 };
 const TABLES = [
-  { id: 'bronze', name: 'Mesa Bronze', sb: 5, bb: 10, minBuyin: 200, maxBuyin: 1000 },
-  { id: 'prata', name: 'Mesa Prata', sb: 25, bb: 50, minBuyin: 1000, maxBuyin: 5000 },
-  { id: 'ouro', name: 'Mesa Ouro', sb: 100, bb: 200, minBuyin: 4000, maxBuyin: 20000 },
-].map((c) => new Table({ ...c, maxSeats: 12 }));
+  // 6 lugares
+  { id: 'bronze', name: 'Mesa Bronze', maxSeats: 6, ...BRONZE },
+  { id: 'prata', name: 'Mesa Prata', maxSeats: 6, ...PRATA },
+  { id: 'ouro', name: 'Mesa Ouro', maxSeats: 6, ...OURO },
+  // 12 lugares
+  { id: 'rubi', name: 'Mesa Rubi', maxSeats: 12, ...BRONZE },
+  { id: 'safira', name: 'Mesa Safira', maxSeats: 12, ...PRATA },
+  { id: 'diamante', name: 'Mesa Diamante', maxSeats: 12, ...OURO },
+].map((c) => new Table(c));
 const tableById = Object.fromEntries(TABLES.map((t) => [t.id, t]));
 
 // Fila serial para operações de banco vindas das mesas (evita corridas)

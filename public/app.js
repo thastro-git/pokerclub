@@ -219,19 +219,19 @@
     $('#tl').outerHTML = `
       ${seatedT ? `<div class="seated-banner"><div class="grow"><b>Você está na ${esc(seatedT.name)}</b><div class="small muted">Fichas: ${money(S.seated.chips)}</div></div><button class="btn green sm" data-open="${seatedT.id}">Voltar</button></div>` : ''}
       ${S.user.balance < 200 && !S.seated ? `<div class="notice">Seu saldo está baixo. Vá em <b>Carteira</b> para pedir créditos ao administrador.</div>` : ''}
-      ${S.tables.map((t) => `
+      ${[6, 12].map((n) => `<h3>Mesas de ${n} lugares</h3>` + S.tables.filter((t) => t.maxSeats === n).map((t) => `
         <div class="tcard ${t.id}">
           <h4>${esc(t.name)}</h4>
           <div class="muted small">Texas Hold'em No-Limit · ${t.maxSeats} lugares</div>
           <div class="meta">
             <div>Blinds<b>${money(t.sb)} / ${money(t.bb)}</b></div>
             <div>Entrada<b>${money(t.minBuyin)} – ${money(t.maxBuyin)}</b></div>
-            <div>Jogadores<b>${t.humans.length} 👤 · ${t.bots} 🤖</b></div>
+            <div>Na mesa<b>${t.humans.length} 👤 · ${t.bots} 🤖 <span class="muted" style="font-weight:500">/ ${t.maxSeats}</span></b></div>
           </div>
           ${t.humans.length ? `<div style="margin-bottom:12px">${t.humans.map((n) => `<span class="chip-tag">👤 ${esc(n)}</span>`).join('')}</div>` : ''}
           <button class="btn primary block" data-open="${t.id}">${S.seated?.tableId === t.id ? 'Voltar à mesa' : 'Abrir mesa'}</button>
-        </div>`).join('')}
-      <p class="muted small center">Mesas de 12 lugares sempre completas: os bots ocupam as vagas<br/>e cedem o lugar quando um jogador real entra.<br/>Valores em dólar (US$). 1 crédito = US$ 1,00.</p>`;
+        </div>`).join('')).join('')}
+      <p class="muted small center">As mesas começam cheias de bots. Quando um jogador real entra, um bot sai.<br/>Quem perde tudo sai e o lugar fica vazio.<br/>Valores em dólar (US$). 1 crédito = US$ 1,00.</p>`;
     c.querySelectorAll('[data-open]').forEach((b) => (b.onclick = () => openTable(b.dataset.open)));
   }
 
@@ -379,7 +379,7 @@
             <li><b>Créditos:</b> na aba <b>Carteira</b>, peça créditos em dólar. O administrador libera depois do pagamento. 1 crédito = US$ 1,00.</li>
             <li><b>Sentar:</b> abra uma mesa, toque em <b>Sentar</b> num lugar vazio e escolha quanto levar (entrada). Esse valor sai do seu saldo e vira fichas.</li>
             <li><b>Jogar:</b> quando for sua vez a placa acende em dourado e aparecem os botões <b>Fold</b>, <b>Check/Call</b> e <b>Aumentar</b>. Você tem 25 segundos. Se acabar, entra o <b>tempo extra</b> de mais 10 segundos, com alerta sonoro e vibração. Se o tempo extra também acabar, o app passa (check) ou desiste (fold) por você.</li>
-            <li><b>Bots 🤖:</b> as mesas têm 12 lugares e ficam sempre completas: quem não é jogador real é bot, cada um com seu estilo (agressivo, conservador, etc.). Se outro jogador entra com a mão em andamento, ele fica na fila e, no fim da mão, um bot sai para ele sentar.</li>
+            <li><b>Mesas e bots 🤖:</b> há 3 mesas de 6 lugares e 3 de 12. Toda mesa começa cheia de bots, cada um com seu estilo (agressivo, conservador, etc.). Quando um jogador real entra, um bot sai para dar o lugar (se a mão estiver em andamento, você espera na fila até o fim dela). Quem perde todas as fichas sai e o lugar fica vazio: ninguém entra no lugar, e a mesa vai esvaziando até sobrar o vencedor.</li>
             <li><b>Sair:</b> toque em <b>Levantar</b>. Suas fichas voltam para o saldo ao fim da mão em andamento.</li>
           </ol>
         </div>
@@ -503,7 +503,7 @@
       const w = st.lastResult.winners;
       html += `<div class="result">🏆 ${w.map((x) => `${esc(x.name)} ganhou ${money(x.amount)}`).join(' · ')}${w[0]?.hand ? `<small>${esc(w[0].hand)}</small>` : ''}</div>`;
     } else if (st.phase === 'waiting') {
-      html += `<div class="result" style="border-color:var(--line);color:var(--muted)">${st.me ? 'Começando a próxima mão…' : 'Toque em “Sentar na mesa”'}</div>`;
+      html += `<div class="result" style="border-color:var(--line);color:var(--muted)">${st.me ? (st.seats.filter(Boolean).length < 2 ? 'Você venceu todos! Sem adversários na mesa.' : 'Começando a próxima mão…') : 'Toque em “Sentar na mesa”'}</div>`;
     }
 
     st.seats.forEach((s, i) => {

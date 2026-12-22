@@ -87,6 +87,9 @@ h3 { margin: 22px 0 10px; }
 .tcard::after { content: ""; position: absolute; right: -40px; top: -40px; width: 160px; height: 160px; border-radius: 50%; border: 14px dashed rgba(231,198,107,.12); }
 .tcard.prata { background: linear-gradient(135deg, #2a3442, #151b24); border-color: #3c4a5e; }
 .tcard.ouro { background: linear-gradient(135deg, #4a3812, #1e1708); border-color: #6b5420; }
+.tcard.rubi { background: linear-gradient(135deg, #4a1420, #1e080d); border-color: #6b2333; }
+.tcard.safira { background: linear-gradient(135deg, #142a4a, #08111e); border-color: #23406b; }
+.tcard.diamante { background: linear-gradient(135deg, #1f3f45, #0b1a1d); border-color: #3a6870; }
 .tcard h4 { margin: 0 0 4px; font-size: 19px; }
 .tcard .meta { display: flex; gap: 16px; margin: 10px 0 14px; flex-wrap: wrap; }
 .tcard .meta div { font-size: 12px; color: var(--muted); }

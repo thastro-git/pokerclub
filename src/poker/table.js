@@ -49,6 +49,7 @@ export class Table extends EventEmitter {
     this.runout = false;
     this.botStartChips = 0;
     this.feed = []; // histórico curto de ações
+    this.manageBots(); // a mesa começa cheia de bots
   }
 
   // ---------- utilidades ----------
@@ -176,13 +177,14 @@ export class Table extends EventEmitter {
   manageBots() {
     this.seatQueue();
     const humans = this.humans().length;
-    // bots quebrados saem
-    this.seats.forEach((s, i) => { if (s && s.isBot && s.chips < this.bb) this.seats[i] = null; });
-    if (humans === 0 && this.requireHuman) {
-      this.seats.forEach((s, i) => { if (s && s.isBot) this.seats[i] = null; });
-      return;
-    }
+    // quem perdeu tudo sai e o lugar fica vazio (nenhum bot novo entra no lugar)
+    this.seats.forEach((s, i) => {
+      if (s && s.isBot && s.chips < this.bb) { this.push(`${s.name} perdeu tudo e saiu`); this.seats[i] = null; }
+    });
     let total = this.occupied().length;
+    // com jogadores reais na mesa, os bots que saíram não são repostos
+    if (humans > 0) return;
+    // sem jogadores reais: a mesa volta a ficar cheia para o próximo que entrar
     while (total > this.botTarget) {
       const bi = this.seats.findIndex((s) => s && s.isBot);
       if (bi < 0) break;
